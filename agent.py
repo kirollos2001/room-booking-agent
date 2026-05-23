@@ -1,6 +1,4 @@
 """
-Core agentic loop (assessment §2.1, §2.3, §2.4).
-
 Design notes
 ------------
 - The agent never asks for all fields up front. It lets the LLM decide
@@ -11,11 +9,11 @@ Design notes
   loop the LLM again until it returns a plain text message.
 - Pydantic validation runs on finalize_booking. If validation fails we DO
   NOT raise; we return the error string as the tool response so the model
-  can self-correct (assessment §2.3).
+  can self-correct (assessment 2.3).
 - Short-term memory is just `self.messages`, preserving the role separation
-  ('system' / 'user' / 'assistant' / 'tool') required by §2.4.
+  ('system' / 'user' / 'assistant' / 'tool') required by 2.4.
 - At end-of-session, a second LLM call extracts durable preferences and
-  persists them via PreferenceStore (Bonus §3). On a subsequent session,
+  persists them via PreferenceStore (Bonus 3). On a subsequent session,
   greet_returning_guest() injects the profile into the system prompt.
 """
 

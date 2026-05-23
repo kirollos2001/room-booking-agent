@@ -15,10 +15,7 @@ from datetime import datetime
 from schemas import ALLOWED_ROOM_TYPES
 
 
-# ----------------------------------------------------------------------------
-# Static, deterministic mock inventory. Easy to flip values to test
-# 'Fully Booked' branches.
-# ----------------------------------------------------------------------------
+
 _MOCK_INVENTORY: dict[str, dict] = {
     "Single":    {"available": True,  "price_per_night_usd": 80,  "rooms_left": 5},
     "Double":    {"available": True,  "price_per_night_usd": 140, "rooms_left": 3},

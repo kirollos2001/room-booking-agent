@@ -42,7 +42,7 @@ def main() -> int:
     print(BANNER)
     print("Type 'quit' or 'exit' to end the session.\n")
 
-    # Returning-guest fast path (Bonus §3 context injection)
+    # Returning-guest fast path (Bonus 3 context injection)
     returning = input(
         "If you're a returning guest, enter your full name "
         "(or press Enter to skip): "
