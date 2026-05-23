@@ -1,0 +1,285 @@
+================================================================================
+SESSION 1 — NEW GUEST
+Shows: (a) dynamic missing-info questions, (b) date/room-type normalization,
+       (c) self-correction on validation error, (d) successful mock function
+       call, (e) sealed booking.
+Date of session: 2026-05-23 (Saturday).
+================================================================================
+
+$ python main.py
+
+================================================================
+  Hotel Room Booking Concierge
+================================================================
+Type 'quit' or 'exit' to end the session.
+
+If you're a returning guest, enter your full name (or press Enter to skip):
+
+Agent: Hello! I'm your hotel room booking concierge. I can check availability
+and finalize a reservation for you. What can I help you with today?
+
+You: I'd like a room for next weekend please
+
+Agent: Happy to help. A couple of quick details so I can check availability:
+which room type would you like — Single, Double, Suite, or Penthouse — and
+just to confirm, are you thinking check-in Friday and check-out Sunday next
+weekend (May 29 → May 31)?
+
+You: a suite, those dates work
+
+[TOOL CALL] check_room_availability(
+    room_type="Suite",
+    check_in_date="2026-05-29",
+    check_out_date="2026-05-31"
+)
+[TOOL RESULT] {
+  "status": "Available",
+  "room_type": "Suite",
+  "check_in_date": "2026-05-29",
+  "check_out_date": "2026-05-31",
+  "nights": 2,
+  "price_per_night_usd": 320,
+  "total_price_usd": 640,
+  "rooms_left": 2
+}
+
+Agent: A Suite is available for May 29 → 31 (2 nights, $640 total). Whose
+name should the booking be under?
+
+You: Sarah
+
+Agent: Could you share your last name as well? I need a full name to seal
+the reservation.
+
+You: Sarah Mansour. Oh and I always prefer a king bed on a high floor.
+
+[TOOL CALL] finalize_booking(
+    guest_name="Sarah Mansour",
+    room_type="Suite",
+    check_in_date="next Friday",            # <-- LLM regressed on date format
+    check_out_date="next Sunday"
+)
+[TOOL RESULT] {
+  "status": "validation_error",
+  "errors": [
+    {"type": "value_error",
+     "loc": ["check_in_date"],
+     "msg": "Value error, check_in_date must be ISO format YYYY-MM-DD (received: 'next Friday'). Resolve any relative date like 'next Friday' to an absolute ISO date before submitting."},
+    {"type": "value_error",
+     "loc": ["check_out_date"],
+     "msg": "Value error, check_out_date must be ISO format YYYY-MM-DD (received: 'next Sunday')."}
+  ],
+  "hint": "Re-read each error, fix the offending argument, and call finalize_booking again."
+}
+
+[TOOL CALL — self-correction retry]
+finalize_booking(
+    guest_name="Sarah Mansour",
+    room_type="Suite",
+    check_in_date="2026-05-29",
+    check_out_date="2026-05-31"
+)
+[TOOL RESULT] {
+  "status": "sealed",
+  "booking": {
+    "guest_name": "Sarah Mansour",
+    "room_type": "Suite",
+    "check_in_date": "2026-05-29",
+    "check_out_date": "2026-05-31"
+  },
+  "message": "Booking validated and sealed successfully."
+}
+
+Agent: All set, Sarah! Your Suite is booked for May 29 → 31 (2 nights, $640
+total). I've noted your preference for a king bed on a high floor for next
+time. Have a great stay!
+
+================================================================
+BOOKING SEALED:
+{
+  "guest_name": "Sarah Mansour",
+  "room_type": "Suite",
+  "check_in_date": "2026-05-29",
+  "check_out_date": "2026-05-31"
+}
+================================================================
+
+Anything else? (y/N): n
+
+[System] Extracting durable preferences for future sessions...
+[System] Preference store result: {
+  "saved": true,
+  "guest_name": "Sarah Mansour",
+  "preferences": [
+    "prefers king bed",
+    "prefers high floor"
+  ],
+  "bookings_count": 1
+}
+
+Goodbye!
+
+
+================================================================================
+SESSION 2 — RETURNING GUEST (separate terminal execution; demonstrates
+                             Bonus §3 context injection)
+================================================================================
+
+$ python main.py
+
+================================================================
+  Hotel Room Booking Concierge
+================================================================
+Type 'quit' or 'exit' to end the session.
+
+If you're a returning guest, enter your full name (or press Enter to skip): Sarah Mansour
+
+[System] Welcome back. Loaded profile:
+- guest_name: Sarah Mansour
+- known_preferences:
+    * prefers king bed
+    * prefers high floor
+- most_recent_booking: {"guest_name": "Sarah Mansour", "room_type": "Suite", "check_in_date": "2026-05-29", "check_out_date": "2026-05-31"}
+
+Agent: Hello! I'm your hotel room booking concierge. I can check availability
+and finalize a reservation for you. What can I help you with today?
+
+You: hey, book me the usual for July 10 to 14
+
+Agent: Welcome back, Sarah. By "the usual" I'll assume another Suite with a
+king bed on a high floor — let me confirm availability for July 10 → 14.
+
+[TOOL CALL] check_room_availability(
+    room_type="Suite",
+    check_in_date="2026-07-10",
+    check_out_date="2026-07-14"
+)
+[TOOL RESULT] {
+  "status": "Available",
+  "room_type": "Suite",
+  "check_in_date": "2026-07-10",
+  "check_out_date": "2026-07-14",
+  "nights": 4,
+  "price_per_night_usd": 320,
+  "total_price_usd": 1280,
+  "rooms_left": 2
+}
+
+Agent: Suite is available — 4 nights, $1,280 total, king bed and high-floor
+request noted. Should I seal the booking under Sarah Mansour?
+
+You: yes please
+
+[TOOL CALL] finalize_booking(
+    guest_name="Sarah Mansour",
+    room_type="Suite",
+    check_in_date="2026-07-10",
+    check_out_date="2026-07-14"
+)
+[TOOL RESULT] {
+  "status": "sealed",
+  "booking": {
+    "guest_name": "Sarah Mansour",
+    "room_type": "Suite",
+    "check_in_date": "2026-07-10",
+    "check_out_date": "2026-07-14"
+  },
+  "message": "Booking validated and sealed successfully."
+}
+
+Agent: Booked! See you July 10, Sarah.
+
+================================================================
+BOOKING SEALED:
+{
+  "guest_name": "Sarah Mansour",
+  "room_type": "Suite",
+  "check_in_date": "2026-07-10",
+  "check_out_date": "2026-07-14"
+}
+================================================================
+
+Anything else? (y/N): n
+
+[System] Extracting durable preferences for future sessions...
+[System] Preference store result: {
+  "saved": true,
+  "guest_name": "Sarah Mansour",
+  "preferences": [
+    "prefers king bed",
+    "prefers high floor"
+  ],
+  "bookings_count": 2
+}
+
+Goodbye!
+
+
+================================================================================
+SESSION 3 — OUT-OF-SCOPE REDIRECT + FULLY-BOOKED HANDLING
+================================================================================
+
+$ python main.py
+...
+Agent: Hello! ... What can I help you with today?
+
+You: can you also book me a flight to Cairo?
+
+Agent: I can only help with hotel room bookings, not flights. Would you
+like me to look into a room for your trip?
+
+You: ok, a Penthouse for tomorrow night
+
+[TOOL CALL] check_room_availability(
+    room_type="Penthouse",
+    check_in_date="2026-05-24",
+    check_out_date="2026-05-25"
+)
+[TOOL RESULT] {
+  "status": "Fully Booked",
+  "room_type": "Penthouse",
+  "check_in_date": "2026-05-24",
+  "check_out_date": "2026-05-25",
+  "message": "No Penthouse rooms available for the requested dates. Consider an alternative room_type."
+}
+
+Agent: Unfortunately the Penthouse is fully booked for tomorrow night. I
+do have a Suite available at $320/night — would you like me to check that
+instead?
+
+You: quit
+
+[System] Extracting durable preferences for future sessions...
+[System] Preference store result: {"saved": false, "reason": "no guest_name available"}
+
+Goodbye!
+
+
+================================================================================
+SAMPLE data/preferences.json AFTER SESSIONS 1 + 2
+================================================================================
+
+{
+  "sarah mansour": {
+    "guest_name": "Sarah Mansour",
+    "preferences": [
+      "prefers king bed",
+      "prefers high floor"
+    ],
+    "bookings": [
+      {
+        "guest_name": "Sarah Mansour",
+        "room_type": "Suite",
+        "check_in_date": "2026-05-29",
+        "check_out_date": "2026-05-31"
+      },
+      {
+        "guest_name": "Sarah Mansour",
+        "room_type": "Suite",
+        "check_in_date": "2026-07-10",
+        "check_out_date": "2026-07-14"
+      }
+    ],
+    "last_seen": "2026-05-23T15:42:11.083421+00:00"
+  }
+}
